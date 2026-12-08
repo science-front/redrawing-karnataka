@@ -262,7 +262,8 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     <div class="controls">
       <label>Format <select id="anFmt"><option value="28">28 seats (today's count)</option><option value="42" selected>42 seats (new bill)</option></select></label>
       <label>Map <select id="anDir">
-        <option value="nda">NDA · balanced</option><option value="ndaC">NDA · maximum</option>
+        <option value="ndaS">NDA · subtle</option><option value="nda">NDA · balanced</option>
+        <option value="ndaR">NDA · northern focus</option><option value="ndaC">NDA · maximum</option>
         <option value="incS">INC · subtle</option><option value="inc">INC · balanced</option>
         <option value="incR">INC · southern focus</option><option value="incC">INC · maximum</option></select></label>
     </div>
@@ -277,6 +278,15 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
       <article id="wNDA" class="card"></article>
       <article id="wINC" class="card"></article>
     </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">Maximising for NDA</span>
+    <h2>Four ways to draw the map for the NDA</h2>
+    <p>NDA won 53.2% of the two-party vote in 2024 and 19 of 28 seats. Each map below starts from the neutral map and redraws boundaries to raise NDA's seat count under a different constraint. They follow the same four sets of rules as the Congress maps in the next section, so the two sides can be compared directly. All of them use the real 2024 votes and stay within the formal rules.</p>
+    <div class="seg" id="ndaFmt" role="group" aria-label="Seat format for NDA strategies"><button data-f="28">28 seats (today)</button><button data-f="42">42 seats (new bill)</button></div>
+    <div class="stratgrid" id="ndaCards"></div>
+    <div class="card" id="ndaSummary" style="display:grid;gap:10px"></div>
   </section>
 
   <section>
@@ -497,14 +507,18 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
   const PLAN_LABELS = {
     current: '2024 boundaries · 28 seats',
     neutral28: '28 seats · neutral map',
+    ndaS28: '28 seats · NDA subtle',
     nda28: '28 seats · NDA balanced',
+    ndaR28: '28 seats · NDA northern focus',
     ndaC28: '28 seats · NDA maximum',
     inc28: '28 seats · INC balanced',
     incS28: '28 seats · INC subtle',
     incR28: '28 seats · INC southern focus',
     incC28: '28 seats · INC maximum',
     neutral: '42 seats · neutral map',
+    ndaS: '42 seats · NDA subtle',
     nda: '42 seats · NDA balanced',
+    ndaR: '42 seats · NDA northern focus',
     ndaC: '42 seats · NDA maximum',
     inc: '42 seats · INC balanced',
     incS: '42 seats · INC subtle',
@@ -833,11 +847,12 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
   }
 
   const KEYS = {
-    28: { neutral: 'neutral28', nda: 'nda28', inc: 'inc28', ndaC: 'ndaC28', incS: 'incS28', incR: 'incR28', incC: 'incC28' },
-    42: { neutral: 'neutral', nda: 'nda', inc: 'inc', ndaC: 'ndaC', incS: 'incS', incR: 'incR', incC: 'incC' }
+    28: { neutral: 'neutral28', nda: 'nda28', inc: 'inc28', ndaS: 'ndaS28', ndaR: 'ndaR28', ndaC: 'ndaC28', incS: 'incS28', incR: 'incR28', incC: 'incC28' },
+    42: { neutral: 'neutral', nda: 'nda', inc: 'inc', ndaS: 'ndaS', ndaR: 'ndaR', ndaC: 'ndaC', incS: 'incS', incR: 'incR', incC: 'incC' }
   };
   const VAR = {
-    nda: { fav: 'nda', short: 'NDA · balanced' }, ndaC: { fav: 'nda', short: 'NDA · maximum' },
+    ndaS: { fav: 'nda', short: 'NDA · subtle' }, nda: { fav: 'nda', short: 'NDA · balanced' },
+    ndaR: { fav: 'nda', short: 'NDA · northern focus' }, ndaC: { fav: 'nda', short: 'NDA · maximum' },
     incS: { fav: 'inc', short: 'INC · subtle' }, inc: { fav: 'inc', short: 'INC · balanced' },
     incR: { fav: 'inc', short: 'INC · southern focus' }, incC: { fav: 'inc', short: 'INC · maximum' }
   };
@@ -864,53 +879,77 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     set(initial);
   }
 
-  // ---------- INC strategies ----------
-  const INC_STRATS = [
-    ['incS', 'Subtle', 'Boundaries are kept almost as tidy as the neutral map, with at most 5% more boundary length. A few constituencies at the edges of close seats change hands. A tilt this small is the hardest to spot.'],
-    ['inc', 'Balanced', 'Boundaries may be up to 25% more jagged than the neutral map. This is the INC map used in the rest of the page.'],
-    ['incR', 'Southern focus', 'Every seat touching the northern divisions is left exactly as on the neutral map. Only seats wholly inside the Bengaluru and Mysuru divisions are redrawn. This shows how far a change limited to a few districts can go while most of the map looks untouched.'],
-    ['incC', 'Maximum', 'No limit on shape. The only rules are contiguity and ±10% seat size. This is roughly the most INC can get from these votes when assembly constituencies are kept whole.']
-  ];
-  function incSection(fmt) {
+  // ---------- strategies for each side (same four rule sets) ----------
+  const STRATS = {
+    nda: [
+      ['ndaS', 'Subtle', 'Boundaries are kept almost as tidy as the neutral map, with at most 5% more boundary length. A few constituencies at the edges of close seats change hands. A tilt this small is the hardest to spot.'],
+      ['nda', 'Balanced', 'Boundaries may be up to 25% more jagged than the neutral map. This is the NDA map used in the rest of the page.'],
+      ['ndaR', 'Northern focus', 'Every seat touching the southern divisions is left exactly as on the neutral map. Only seats wholly inside the Belagavi and Kalaburagi divisions are redrawn. This shows how far a change limited to a few districts can go while most of the map looks untouched.'],
+      ['ndaC', 'Maximum', 'No limit on shape. The only rules are contiguity and ±10% seat size. This is roughly the most NDA can get from these votes when assembly constituencies are kept whole.']
+    ],
+    inc: [
+      ['incS', 'Subtle', 'Boundaries are kept almost as tidy as the neutral map, with at most 5% more boundary length. A few constituencies at the edges of close seats change hands. A tilt this small is the hardest to spot.'],
+      ['inc', 'Balanced', 'Boundaries may be up to 25% more jagged than the neutral map. This is the INC map used in the rest of the page.'],
+      ['incR', 'Southern focus', 'Every seat touching the northern divisions is left exactly as on the neutral map. Only seats wholly inside the Bengaluru and Mysuru divisions are redrawn. This shows how far a change limited to a few districts can go while most of the map looks untouched.'],
+      ['incC', 'Maximum', 'No limit on shape. The only rules are contiguity and ±10% seat size. This is roughly the most INC can get from these votes when assembly constituencies are kept whole.']
+    ]
+  };
+  function stratSection(fav, fmt) {
+    const P = party(fav), O = party(fav === 'nda' ? 'inc' : 'nda');
+    const seats = an => fav === 'nda' ? an.nN : an.nI, oseats = an => fav === 'nda' ? an.nI : an.nN;
     const ne = analyse(plans[KEYS[fmt].neutral]);
     const ens = D.ensemble[fmt], eLo = Math.min(...ens), eHi = Math.max(...ens);
-    const rows = INC_STRATS.map(([v, name, desc]) => {
+    const rows = STRATS[fav].map(([v, name, desc]) => {
       const key = KEYS[fmt][v]; if (!plans[key]) return null;
       const ti = analyse(plans[key]);
-      return { v, key, name, desc, ti, moved: movedFrom(plans[KEYS[fmt].neutral], plans[key]), be: breakEven(ne, ti, 'inc'), outside: ti.nN < eLo || ti.nN > eHi };
+      return { v, key, name, desc, ti, moved: movedFrom(plans[KEYS[fmt].neutral], plans[key]), be: breakEven(ne, ti, fav), outside: ti.nN < eLo || ti.nN > eHi };
     }).filter(Boolean);
-    document.getElementById('incCards').innerHTML = rows.map(r => `
+    const other = fav === 'nda' ? 'inc' : 'nda';
+    document.getElementById(fav + 'Cards').innerHTML = rows.map(r => `
       <div class="card strat">
         <div class="exhead"><h3>${r.name}</h3><span class="num">${fmt} seats</span></div>
-        <div class="score"><div><span class="n inc">${r.ti.nI}</span><span class="lbl">INC seats (neutral ${ne.nI})</span></div><div><span class="n nda">${r.ti.nN}</span><span class="lbl">NDA seats (neutral ${ne.nN})</span></div></div>
+        <div class="score"><div><span class="n ${fav}">${seats(r.ti)}</span><span class="lbl">${P} seats (neutral ${seats(ne)})</span></div><div><span class="n ${other}">${oseats(r.ti)}</span><span class="lbl">${O} seats (neutral ${oseats(ne)})</span></div></div>
         <p>${r.desc}</p>
         <table class="tbl"><tbody>
           <tr><td>Constituencies moved from the neutral map</td><td class="num">${r.moved} of 224</td></tr>
           <tr><td>Average seat spread</td><td class="num">${r.ti.spreadKm.toFixed(0)} km (neutral ${ne.spreadKm.toFixed(0)})</td></tr>
           <tr><td>Efficiency gap</td><td class="num">${pct(Math.abs(r.ti.eg))} → ${r.ti.eg > 0 ? 'INC' : 'NDA'}</td></tr>
-          <tr><td>INC seats won with less than 5 pts</td><td class="num">${r.ti.live.filter(s => s.win === 'inc' && s.narrow).length}</td></tr>
-          <tr><td>Swing against INC that erases the gain</td><td class="num">${r.be === null ? 'no gain' : '≈' + r.be + ' pts'}</td></tr>
+          <tr><td>${P} seats won with less than 5 pts</td><td class="num">${r.ti.live.filter(s => s.win === fav && s.narrow).length}</td></tr>
+          <tr><td>Swing against ${P} that erases the gain</td><td class="num">${r.be === null ? 'no gain' : '≈' + r.be + ' pts'}</td></tr>
           <tr><td>Inside the neutral range (${eLo}–${eHi} NDA)?</td><td class="num">${r.outside ? '<b style="color:var(--warn)">No</b>' : 'Yes'}</td></tr>
         </tbody></table>
         <button data-key="${r.key}" class="showB">Show on the right-hand map</button>
       </div>`).join('');
-    document.querySelectorAll('#incCards .showB').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#' + fav + 'Cards .showB').forEach(b => b.addEventListener('click', () => {
       setPlan(B, b.dataset.key); document.querySelector('.verdict').scrollIntoView({ behavior: 'auto' });
     }));
-    const lo = rows[0], hi = rows[rows.length - 1], reg = rows.find(r => r.v === 'incR'), bal = rows.find(r => r.v === 'inc');
-    const ceilNote = bal && hi.ti.nI === bal.ti.nI
-      ? ` Removing the shape limit adds no seats beyond the balanced map. With whole assembly constituencies and the ±10% size rule, about ${hi.ti.nI} of ${fmt} is the ceiling for INC on these votes.`
-      : bal ? ` Removing the shape limit adds ${hi.ti.nI - bal.ti.nI} seat${hi.ti.nI - bal.ti.nI === 1 ? '' : 's'} over the balanced map. That is roughly the ceiling for INC on these votes.` : '';
-    document.getElementById('incSummary').innerHTML = `
-      <p>INC's problem on these votes is geography, not numbers. Its 2024 vote is packed into the Kalaburagi division and central Bengaluru, so a neutral ${fmt}-seat map gives it ${ne.nI} seats for ${pct(1 - NDA_SHARE)} of the vote. Every INC strategy does the same thing: it takes those surplus votes and spreads them into nearby seats where NDA is only a few points ahead.</p>
-      <p>The trade-off is visibility. The subtle map gets INC to ${lo.ti.nI} seats while moving ${lo.moved} constituencies. The maximum map reaches ${hi.ti.nI}, but moves ${hi.moved} constituencies and stretches seats to an average spread of ${hi.ti.spreadKm.toFixed(0)} km, against ${ne.spreadKm.toFixed(0)} km for the neutral map.${ceilNote} ${reg ? `The southern-focus map reaches ${reg.ti.nI} without touching any seat that reaches into the north. A reviewer looking only at north Karnataka would see nothing unusual.` : ''}</p>
-      ${rows.filter(r => !r.outside && r.ti.nI > ne.nI).length ? `<p><b>The quiet tilts pass the outlier test.</b> ${cap(listNames(rows.filter(r => !r.outside && r.ti.nI > ne.nI).map(r => `the ${r.name.toLowerCase()} map (+${r.ti.nI - ne.nI} INC)`)))} ${rows.filter(r => !r.outside && r.ti.nI > ne.nI).length === 1 ? 'falls' : 'fall'} inside the range of neutral maps, so comparing seat counts with neutral maps would not flag ${rows.filter(r => !r.outside && r.ti.nI > ne.nI).length === 1 ? 'it' : 'them'}. Catching a small tilt needs seat-by-seat review of the draft against neutral alternatives, which is why published data and public objections matter.</p>` : ''}
-      <p>Every INC map is fragile. Its extra seats are won narrowly, so a swing of a few points against INC removes the gain, and a larger swing turns the extra seats into NDA wins. Real redraws would also have to respect reserved SC/ST seats, which this model ignores.</p>`;
+    const lo = rows[0], hi = rows[rows.length - 1], reg = rows.find(r => r.v === fav + 'R'), bal = rows.find(r => r.v === fav);
+    const ceilNote = bal && seats(hi.ti) === seats(bal.ti)
+      ? ` Removing the shape limit adds no seats beyond the balanced map. With whole assembly constituencies and the ±10% size rule, about ${seats(hi.ti)} of ${fmt} is the ceiling for ${P} on these votes.`
+      : bal ? ` Removing the shape limit adds ${seats(hi.ti) - seats(bal.ti)} seat${seats(hi.ti) - seats(bal.ti) === 1 ? '' : 's'} over the balanced map. That is roughly the ceiling for ${P} on these votes.` : '';
+    const subtleCeil = seats(lo.ti) === seats(hi.ti) && seats(lo.ti) > seats(ne)
+      ? ` <b>The subtle map already reaches that ceiling.</b> A map with only 5% more boundary than the neutral one carries the whole tilt, so a map that looks almost neutral is no proof that it is.` : '';
+    const quiet = rows.filter(r => !r.outside && seats(r.ti) > seats(ne));
+    const regText = reg ? (fav === 'nda'
+      ? `The northern-focus map reaches ${seats(reg.ti)} without touching any seat that reaches into the south. A reviewer looking only at south Karnataka would see nothing unusual.`
+      : `The southern-focus map reaches ${seats(reg.ti)} without touching any seat that reaches into the north. A reviewer looking only at north Karnataka would see nothing unusual.`) : '';
+    const bes = rows.map(r => r.be).filter(x => x !== null);
+    const intro = fav === 'nda'
+      ? `<p>NDA starts ahead on these votes: with ${pct(NDA_SHARE)} of the two-party vote, a neutral ${fmt}-seat map already gives it ${ne.nN} seats. Every NDA strategy does the same thing: it splits INC's concentrated vote in the Kalaburagi division and Bengaluru across neighbouring seats, so that INC falls a few points short in more places.</p>`
+      : `<p>INC's problem on these votes is geography, not numbers. Its 2024 vote is packed into the Kalaburagi division and central Bengaluru, so a neutral ${fmt}-seat map gives it ${ne.nI} seats for ${pct(1 - NDA_SHARE)} of the vote. Every INC strategy does the same thing: it takes those surplus votes and spreads them into nearby seats where NDA is only a few points ahead.</p>`;
+    const durable = fav === 'nda'
+      ? `<p>${bes.length ? `How durable is an NDA tilt? A uniform swing of about ${Math.min(...bes)}${Math.max(...bes) !== Math.min(...bes) ? '–' + Math.max(...bes) : ''} points against NDA erases the extra seats these maps win.` : ''} Real redraws would also have to respect reserved SC/ST seats, which this model ignores.</p>`
+      : `<p>Every INC map is fragile. Its extra seats are won narrowly, so a swing of a few points against INC removes the gain, and a larger swing turns the extra seats into NDA wins. Real redraws would also have to respect reserved SC/ST seats, which this model ignores.</p>`;
+    document.getElementById(fav + 'Summary').innerHTML = intro + `
+      <p>The trade-off is visibility. The subtle map gets ${P} to ${seats(lo.ti)} seats while moving ${lo.moved} constituencies. The maximum map reaches ${seats(hi.ti)}, but moves ${hi.moved} constituencies and stretches seats to an average spread of ${hi.ti.spreadKm.toFixed(0)} km, against ${ne.spreadKm.toFixed(0)} km for the neutral map.${ceilNote}${subtleCeil} ${regText}</p>
+      ${quiet.length ? `<p><b>The quiet tilts pass the outlier test.</b> ${cap(listNames(quiet.map(r => `the ${r.name.toLowerCase()} map (+${seats(r.ti) - seats(ne)} ${P})`)))} ${quiet.length === 1 ? 'falls' : 'fall'} inside the range of neutral maps, so comparing seat counts with neutral maps would not flag ${quiet.length === 1 ? 'it' : 'them'}. Catching a small tilt needs seat-by-seat review of the draft against neutral alternatives, which is why published data and public objections matter.</p>` : ''}
+      ` + durable;
   }
+  const incSection = fmt => stratSection('inc', fmt);
 
   // ---------- comparison grid ----------
   function compareSection(fmt) {
-    const keys = fmt === 28 ? ['current', 'neutral28', 'ndaC28', 'nda28', 'incS28', 'inc28', 'incR28', 'incC28'] : ['neutral', 'ndaC', 'nda', 'incS', 'inc', 'incR', 'incC'];
+    const keys = fmt === 28 ? ['current', 'neutral28', 'ndaS28', 'nda28', 'ndaR28', 'ndaC28', 'incS28', 'inc28', 'incR28', 'incC28'] : ['neutral', 'ndaS', 'nda', 'ndaR', 'ndaC', 'incS', 'inc', 'incR', 'incC'];
     const neKey = KEYS[fmt].neutral, ne = analyse(plans[neKey]);
     const ens = D.ensemble[fmt], eLo = Math.min(...ens), eHi = Math.max(...ens);
     const varOf = k => Object.keys(KEYS[fmt]).find(v => KEYS[fmt][v] === k);
@@ -1223,6 +1262,7 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
   const B = makePanel(document.getElementById('pB'), 'B', 'nda');
   render(A); render(B); updateAll(); updateExamples(); drawHist(42); anatomy();  document.querySelectorAll('#histFmt button').forEach(b => b.addEventListener('click', () => drawHist(+b.dataset.f)));
   ['anFmt', 'anDir'].forEach(id => document.getElementById(id).addEventListener('change', anatomy));
+  segToggle('ndaFmt', 42, fmt => stratSection('nda', fmt));
   segToggle('incFmt', 42, incSection);
   segToggle('cmpFmt', 42, compareSection);
   init336();
