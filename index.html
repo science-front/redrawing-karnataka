@@ -227,6 +227,7 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
     <span class="eyebrow">Delimitation (Second) Bill, 2026 · Karnataka · 28 → 42 Lok Sabha seats</span>
     <h1>Redrawing Karnataka</h1>
     <p class="lede">Karnataka will get 14 more Lok Sabha seats, and someone has to draw them. This page keeps every vote from the 2024 Lok Sabha election exactly where it was cast and moves only the boundaries. In both today's 28-seat format and the new 42-seat one, the same votes can be tilted toward either side.</p>
+    <p class="notice"><b>A caution, not a playbook.</b> This is a party-neutral public-awareness exercise for political parties and citizens. It is not a guide to rigging and does not support anyone doing it, and it makes no allegation against the Delimitation Commission, any party or any official. The techniques shown are already known to anyone who would misuse them; they are shown here, for both sides, so that a tilted draft can be recognised and objected to in time. Delimitation can be fair: it needs rules published before the drawing starts, open data, a neutral baseline to compare against, and public scrutiny of every draft.</p>
     <p class="notice">These maps were drawn by a computer search on real 2024 assembly-segment results. They are not official or proposed maps. They show how much power the mapmaker holds when the rules leave room for it. Only NDA and INC votes are counted, 97% of the 2024 vote; independents, smaller parties and NOTA are left out.</p>
     <p class="notice"><b>Not only the Lok Sabha.</b> The same redrawing applies to the assembly. Karnataka's 224 assembly seats become 336, and every Lok Sabha seat is built from whole assembly seats, so one set of lines shapes both houses (see <a href="#s336">Redrawing the assembly as well</a>). If "One Nation, One Election" is adopted, both would be elected on the same day on the same map, and any tilt would show up at both levels at once. That bill is still with a Joint Parliamentary Committee; as introduced, the first simultaneous elections would come in 2034 at the earliest.</p>
     <p class="notice"><b>Boundaries only.</b> Real results also depend on candidates, alliances, campaigns, turnout, shifts in public mood, local issues and which seats are reserved. This page holds all of that fixed and changes one thing, the boundaries, to show how much that alone can move.</p>
@@ -338,6 +339,21 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
       </div>
       <div class="scroll s336list"><table class="tbl" id="s336List"></table></div>
       <p class="small">Seat names are made up for this simulation: each new seat takes the name of the current constituency (or, for Lok Sabha, the current Lok Sabha seat) that supplies most of its voters, numbered when several new seats share one. "Votes" is the 2024 NDA + INC vote. "≈ Electors" scales it up to registered voters using the statewide ratio, at about 70% turnout and about 97% of votes going to NDA or INC.</p>
+    </div>
+  </section>
+
+  <section>
+    <span class="eyebrow">A word with a history</span>
+    <h2>Why it is called gerrymandering</h2>
+    <div class="twocol">
+      <div style="display:grid;gap:10px">
+        <p>In 1812 the governor of Massachusetts, Elbridge Gerry, signed a law redrawing the state senate districts so that his own party would win more of them. One district north of Boston came out long and twisted. A Boston newspaper printed a cartoon that gave its outline claws, wings and a head, and named the creature the "Gerry-mander", after the governor and a salamander.</p>
+        <p>The name stuck for any map drawn to help one side. Gerry pronounced his name with a hard G, like "Gary", but the word is now usually said with a soft one.</p>
+      </div>
+      <div class="card" style="display:grid;gap:8px">
+        <p><b>Two centuries later the problem is still unsolved.</b> In 2019 the US Supreme Court ruled (<i>Rucho v. Common Cause</i>) that federal courts cannot decide claims of partisan gerrymandering, leaving them to state courts and legislatures.</p>
+        <p>In India the map is drawn by a Delimitation Commission rather than by a legislature, and Article 329(a) largely keeps its final order out of the courts. That makes the draft stage, when objections are heard, the main chance to catch a tilted map.</p>
+      </div>
     </div>
   </section>
 
@@ -487,6 +503,11 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
       <li><b>Algorithm:</b> Maps are built with ReCom, which repeatedly merges two neighbouring seats and splits them again along a random spanning tree (DeFord, Duchin and Solomon, 2019). The neutral map only minimises jagged boundaries. The tilted maps use the same moves but keep changes that add seats for one side. Their boundaries are held close to the neutral map's compactness so they would not look obviously odd.</li>
       <li><b>Limits:</b> The maps assume voters behave exactly as in 2024, ignore reserved-seat rules and treat every assembly constituency as indivisible. Real elections shift. A 3–4 point swing changes many of the narrow seats.</li>
     </ul>
+  </section>
+
+  <section>
+    <span class="eyebrow">About this page</span>
+    <p class="notice">A party-neutral public-awareness exercise, not a guide to rigging. Every test on this page is run for both NDA and INC, using public data only. The maps are illustrations, not official or proposed boundaries, and nothing here alleges that anyone intends to tilt the real map. The aim is a delimitation that is fair and can be seen to be fair.</p>
   </section>
 </div>
 <div id="tip" hidden></div>
