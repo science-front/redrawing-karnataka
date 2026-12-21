@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Where each of Karnataka's 60,366 polling stations ends up on the neutral, NDA-tilted and INC-tilted 336-seat maps.">
+<title>Polling-station explorer · Redrawing Karnataka</title>
+<style>
+/* Layout: gazette-style single column; the before/after maps sit side by side as the centrepiece, explainers stack below. */
+:root {
+  --bg: #F3F4F7;
+  --surface: #FFFFFF;
+  --ink: #1B1D2A;
+  --muted: #5B5F73;
+  --rule: #D9DBE4;
+  --accent: #5B3E96;          /* indelible-ink violet */
+  --accent-soft: #ECE6F6;
+  --nda: #E07A1F; --nda-1: #F7C99B; --nda-2: #F0A65E; --nda-3: #E07A1F; --nda-4: #B85F0E;
+  --inc: #2F6CB3; --inc-1: #B6CEEE; --inc-2: #7FA8DD; --inc-3: #4A84CC; --inc-4: #23589A;
+  --warn: #B3261E;
+  --hatch: rgba(20,20,30,.42);
+  --font-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12131B; --surface: #1B1D28; --ink: #E9EAF2; --muted: #A2A6BA; --rule: #2E3142;
+    --accent: #B79BEA; --accent-soft: #2A2340; --warn: #F2867E; --hatch: rgba(10,10,16,.55);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12131B; --surface: #1B1D28; --ink: #E9EAF2; --muted: #A2A6BA; --rule: #2E3142;
+  --accent: #B79BEA; --accent-soft: #2A2340; --warn: #F2867E; --hatch: rgba(10,10,16,.55);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 40px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2.1rem, 5vw, 3.3rem); font-weight: 700; letter-spacing: -.01em; }
+h2 { font-size: 1.6rem; font-weight: 600; }
+h3 { font-size: 1.1rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font-family: var(--font-mono); font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.mono, .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+a { color: var(--accent); }
+header { display: grid; gap: 14px; }
+.lede { font-size: 1.12rem; color: var(--ink); }
+.notice { font-size: .88rem; color: var(--muted); border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; max-width: 80ch; }
+
+/* verdict strip */
+.verdict { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 22px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 18px; }
+.verdict .big { font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; }
+.verdict .arrow { color: var(--muted); font-family: var(--font-mono); }
+.verdict .same { color: var(--muted); font-size: .9rem; flex-basis: 100%; }
+
+/* compare panels */
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 900px) { .compare { grid-template-columns: 1fr; } }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; display: grid; gap: 12px; min-width: 0; align-content: start; }
+.panel-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.tag { font-family: var(--font-mono); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; padding: 2px 8px; border-radius: 3px; background: var(--accent-soft); color: var(--accent); }
+select, button { font: inherit; font-size: .9rem; color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 4px; padding: 6px 10px; }
+button { cursor: pointer; }
+button:hover, select:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, .seatrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.score { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.score .n { font-family: var(--font-display); font-size: 2.3rem; font-weight: 700; line-height: 1; }
+.score .lbl { font-size: .8rem; color: var(--muted); display: block; }
+.score .nda { color: var(--nda); } .score .inc { color: var(--inc); }
+.seatstrip { display: flex; flex-wrap: wrap; gap: 2px; }
+.seatstrip i { width: 11px; height: 11px; border-radius: 2px; display: block; }
+.mapbox { position: relative; }
+.mapbox svg.main { width: 100%; height: auto; display: block; }
+.inset { position: absolute; left: 0; top: 0; width: 29%; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; }
+.inset svg { width: 100%; height: auto; display: block; }
+.inset .cap { position: absolute; top: 4px; left: 6px; font-family: var(--font-mono); font-size: .66rem; color: var(--muted); letter-spacing: .05em; text-transform: uppercase; }
+path.ac { stroke: var(--surface); stroke-width: .35; vector-effect: non-scaling-stroke; transition: opacity .15s; cursor: pointer; }
+path.hat { fill: url(#hatch); pointer-events: none; }
+.dim path.ac:not(.hl) { opacity: .28; }
+path.ac.sel { stroke: var(--ink); stroke-width: 1.4; }
+.seatlabel { font-family: var(--font-mono); font-size: 9px; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 2.4px; pointer-events: none; text-anchor: middle; dominant-baseline: middle; }
+.inset .seatlabel { font-size: 3px; stroke-width: .8px; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px 14px; border-top: 1px solid var(--rule); padding-top: 12px; }
+@media (max-width: 520px) { .metrics { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+.metric .k { font-size: .74rem; color: var(--muted); display: block; line-height: 1.3; }
+.metric .v { font-family: var(--font-mono); font-size: .98rem; font-variant-numeric: tabular-nums; }
+.metric .v.bad { color: var(--warn); }
+.selg { filter: drop-shadow(0 0 .6px var(--ink)) drop-shadow(0 0 .6px var(--ink)) drop-shadow(0 0 3px rgba(0,0,0,.35)); }
+.selg path.ac { stroke-width: .2; }
+.pickcard { background: var(--accent-soft); border-radius: 4px; padding: 10px 12px; font-size: .88rem; display: grid; gap: 4px; }
+.pickcard h4 { margin: 0; font-size: 1rem; }
+.s336list { max-height: 520px; overflow-y: auto; }
+.s336list tr { cursor: pointer; }
+.s336list tr:hover td, .s336list tr.on td { background: var(--accent-soft); }
+.s336list th:not(.num) { text-align: left; }
+.s336list th { position: sticky; top: 0; background: var(--surface); }
+.s336list td.from { font-size: .78rem; color: var(--muted); min-width: 14em; }
+#s336Find { font: inherit; font-size: 16px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); color: var(--ink); flex: 1 1 12em; min-width: 0; }
+.w-nda { color: var(--nda); font-weight: 600; } .w-inc { color: var(--inc); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .78rem; color: var(--muted); align-items: center; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -2px; margin-right: 4px; }
+.legend i.h { background: repeating-linear-gradient(45deg, var(--nda-3) 0 2px, var(--hatch) 2px 4px); }
+.editbar { display: grid; gap: 8px; background: var(--accent-soft); border-radius: 4px; padding: 10px 12px; font-size: .88rem; }
+.editbar .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.editmsg.bad { color: var(--warn); }
+
+/* sections */
+section { display: grid; gap: 14px; }
+section > p { color: var(--ink); }
+.twocol { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 24px; align-items: start; }
+@media (max-width: 900px) { .twocol { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; min-width: 0; }
+.hist svg { width: 100%; height: auto; display: block; }
+.hist text { font-family: var(--font-mono); font-size: 11px; fill: var(--muted); }
+.hist .mk text { fill: var(--ink); font-weight: 500; }
+
+/* seat list */
+.seatcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .seatcols { grid-template-columns: 1fr; } }
+.seatcard { display: grid; gap: 10px; }
+.seatsel { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seatsel select { flex: 1 1 12em; min-width: 0; }
+.seatsum .score .n { font-size: 1.8rem; }
+.seatlist { display: grid; gap: 2px; max-height: 560px; overflow-y: auto; padding-right: 4px; }
+.seatrow { display: grid; grid-template-columns: 2.6em minmax(0, 9em) 3.6em minmax(0, 1fr) 4.6em; gap: 8px; align-items: center; font-size: .82rem; padding: 3px 4px; border-radius: 3px; cursor: default; }
+.seatrow:hover { background: var(--accent-soft); }
+.seatrow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { position: relative; height: 12px; background: var(--inc-1); border-radius: 2px; overflow: hidden; }
+.bar b { position: absolute; left: 0; top: 0; bottom: 0; background: var(--nda-2); }
+.bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--ink); }
+.pill { font-family: var(--font-mono); font-size: .66rem; padding: 1px 5px; border-radius: 3px; text-align: center; letter-spacing: .04em; }
+.pill.packed { background: var(--ink); color: var(--surface); }
+.pill.narrow { border: 1px solid var(--muted); color: var(--muted); }
+
+/* tactic cards */
+.tactics { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+@media (max-width: 820px) { .tactics { grid-template-columns: 1fr; } }
+.tactics .card { display: grid; gap: 8px; align-content: start; }
+.tactics .card p { font-size: .92rem; }
+.vig ol.safe { font-size: .9rem; gap: 10px; }
+.example { font-size: .85rem; color: var(--muted); border-top: 1px dashed var(--rule); padding-top: 8px; }
+
+/* Assam timeline */
+.timeline { display: grid; gap: 0; border-left: 2px solid var(--rule); margin-left: 6px; }
+.tl { position: relative; padding: 0 0 18px 20px; display: grid; gap: 4px; }
+.tl::before { content: ""; position: absolute; left: -7px; top: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
+.tl .when { font-family: var(--font-mono); font-size: .76rem; color: var(--accent); letter-spacing: .04em; }
+.tl p { font-size: .93rem; }
+.tl .src { font-size: .78rem; color: var(--muted); }
+.contested { font-size: .78rem; font-family: var(--font-mono); color: var(--warn); }
+ol.safe { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; max-width: 75ch; }
+ul.plain { margin: 0; padding-left: 1.1em; display: grid; gap: 6px; max-width: 80ch; font-size: .9rem; }
+.small { font-size: .85rem; color: var(--muted); }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; justify-self: start; }
+.seg button { border: 0; border-radius: 0; background: var(--bg); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: .88rem; color: var(--muted); }
+.controls label { display: flex; gap: 8px; align-items: center; }
+.anatomy { display: grid; gap: 18px; }
+.anhead { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px 18px; }
+.anhead .k { display: block; font-size: .76rem; color: var(--muted); }
+.anhead .big { font-family: var(--font-display); font-size: 2rem; font-weight: 700; line-height: 1.1; }
+.anhead .arrow { color: var(--muted); font-family: var(--font-mono); font-size: 1.3rem; }
+.anhead p { flex-basis: 100%; font-size: .93rem; }
+.anhead p button { margin-left: 6px; }
+.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .steps { grid-template-columns: 1fr; } }
+.step { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 10px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px; }
+.step > div { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.step p { font-size: .9rem; }
+.stepno { font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; color: var(--accent); }
+.tbl { border-collapse: collapse; font-size: .84rem; width: 100%; }
+.tbl th { text-align: left; font-weight: 500; color: var(--muted); font-size: .76rem; padding: 4px 6px; border-bottom: 1px solid var(--rule); }
+.tbl th:not(:first-child) { text-align: right; }
+.tbl td { padding: 5px 6px; border-bottom: 1px solid var(--rule); }
+.tbl td.num, .tbl th.num { text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl.wide td:first-child { white-space: nowrap; }
+.exgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .exgrid { grid-template-columns: 1fr; } }
+.exseat { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.exhead { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .92rem; }
+.exhead .num { font-size: .82rem; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.writeup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+@media (max-width: 900px) { .writeup { grid-template-columns: 1fr; } }
+.writeup article { display: grid; gap: 12px; }
+.writeup article h3 { font-size: 1.3rem; }
+.writeup article h4 { margin: 4px 0 0; font-family: var(--font-display); font-size: .98rem; font-weight: 600; }
+.writeup article p { font-size: .93rem; }
+.writeup article ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: .9rem; }
+.writeup .resline { font-family: var(--font-mono); font-size: .9rem; padding: 8px 10px; background: var(--bg); border-radius: 4px; }
+.writeup.nda h3 { color: var(--nda); }
+#wNDA h3 { color: var(--nda); } #wINC h3 { color: var(--inc); }
+.stratgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 820px) { .stratgrid { grid-template-columns: 1fr; } }
+.strat { display: grid; gap: 10px; align-content: start; }
+.strat p { font-size: .9rem; }
+.strat .showB { justify-self: start; }
+.minigrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.mini { display: grid; gap: 6px; padding: 10px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; text-align: left; cursor: pointer; min-width: 0; }
+.mini:hover { border-color: var(--accent); }
+.mini svg { width: 100%; height: auto; display: block; }
+.mini .mt { font-size: .78rem; color: var(--muted); line-height: 1.3; min-height: 2.6em; }
+.mini .ms { font-family: var(--font-display); font-size: 1.2rem; }
+path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling-stroke; }
+.acchip { font-size: .76rem; padding: 2px 7px; border-radius: 3px; }
+.acchip.nda { background: var(--nda-1); color: #3A2208; }
+.acchip.inc { background: var(--inc-1); color: #0E2340; }
+.acchip .num { font-size: .7rem; opacity: .8; }
+#tip { position: fixed; pointer-events: none; z-index: 20; background: var(--ink); color: var(--bg); font-size: .8rem; padding: 8px 10px; border-radius: 4px; max-width: 260px; line-height: 1.4; }
+#tip b { font-weight: 600; }
+#tip .mono { font-size: .76rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<style>
+.bt-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.bt-tabs button, .bt-btn { font: inherit; font-size: .88rem; padding: 6px 12px; border: 1px solid var(--rule); background: var(--surface); color: inherit; border-radius: 6px; cursor: pointer; }
+.bt-tabs button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.bt-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.bt-row select, .bt-row input[type=search] { font: inherit; font-size: .9rem; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); color: inherit; min-width: 0; max-width: 100%; }
+.bt-row input[type=search] { flex: 1 1 260px; }
+#results { list-style: none; margin: 8px 0 0; padding: 0; max-height: 220px; overflow: auto; border: 1px solid var(--rule); border-radius: 6px; }
+#results:empty { display: none; }
+#results button { display: block; width: 100%; text-align: left; font: inherit; font-size: .86rem; padding: 6px 10px; border: 0; border-bottom: 1px solid var(--rule); background: var(--surface); color: inherit; cursor: pointer; }
+#results button:hover { background: var(--bg, #f4f4f6); }
+#results small { color: var(--muted); }
+#grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 8px; min-width: 0; }
+.panel h3 { margin: 0 0 6px; font-size: .95rem; }
+.panel canvas { width: 100%; display: block; touch-action: none; cursor: grab; border-radius: 4px; }
+#ptabs { display: none; }
+@media (max-width: 899px) { #grid { grid-template-columns: 1fr; } .panel { display: none; } .panel.on { display: block; } #ptabs { display: flex; } }
+#tip { position: fixed; z-index: 20; pointer-events: none; background: #1d1f24; color: #fff; font-size: .78rem; padding: 6px 8px; border-radius: 4px; max-width: 260px; line-height: 1.35; }
+#info table { border-collapse: collapse; font-size: .86rem; width: 100%; }
+#info th, #info td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+#info th { font-family: var(--font-mono); font-size: .7rem; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+</style>
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Redrawing Karnataka · polling-station explorer</span>
+    <h1>Where each polling station goes</h1>
+    <p class="lede">Karnataka's 60,366 polling stations, placed on the three 336-seat maps: neutral, tilted to NDA and tilted to INC. Search a station, pick a new seat, or pick a current constituency to see where its stations end up. <a href="./">Back to the page</a> · <a href="data-sources.html">Data sources and downloads</a>.</p>
+    <p class="notice"><b>Read with care.</b> Stations are placed where they stood in 2022. Their 2024 votes were matched by building name in 53 of 224 constituencies and by booth number elsewhere, so stations outside those 53 may sit in the wrong place. Each dot is one polling station; colours only keep neighbouring seats apart, and are reused far away. Seat names are chosen map by map, and a tilted map reuses the neutral map's name only when the seats share at least 70% of their stations both ways, so one area can carry different names on different maps. The maps are illustrations, not official or proposed boundaries. Version 3, 21 December 2026.</p>
+  </header>
+
+  <section class="card" style="display:grid;gap:12px">
+    <div class="bt-tabs" role="group" aria-label="What to look up">
+      <button id="m-station" aria-pressed="true">Find a polling station</button>
+      <button id="m-seat" aria-pressed="false">Pick a new seat</button>
+      <button id="m-const" aria-pressed="false">Pick a current constituency</button>
+    </div>
+    <div id="pane-station">
+      <div class="bt-row"><input id="q" type="search" placeholder="Type part of a station, school, village or constituency name" aria-label="Search polling stations" autocomplete="off"></div>
+      <ul id="results"></ul>
+    </div>
+    <div id="pane-seat" hidden>
+      <div class="bt-row">
+        <select id="smap" aria-label="Map"><option value="0">Neutral map</option><option value="1">Tilted to NDA</option><option value="2">Tilted to INC</option></select>
+        <select id="sseat" aria-label="Seat"></select>
+      </div>
+    </div>
+    <div id="pane-const" hidden>
+      <div class="bt-row"><select id="cons" aria-label="Current constituency"></select></div>
+    </div>
+    <div class="bt-row">
+      <button class="bt-btn" id="zin" aria-label="Zoom in">＋</button><button class="bt-btn" id="zout" aria-label="Zoom out">－</button>
+      <button class="bt-btn" id="zreset">Whole state</button><button class="bt-btn" id="clear">Clear selection</button>
+      <label class="small"><input type="checkbox" id="fade"> Fade stations placed only by booth number (less certain)</label>
+    </div>
+    <p class="small" id="hint">Drag to move, scroll or pinch to zoom, hover or tap a dot for its details. For a seat, the chosen map shows its stations in pink and the other maps show the same stations coloured by the seat each falls in there.</p>
+  </section>
+
+  <div class="bt-tabs" id="ptabs" role="group" aria-label="Map shown"><button data-p="0" aria-pressed="true">Neutral</button><button data-p="1" aria-pressed="false">Tilted to NDA</button><button data-p="2" aria-pressed="false">Tilted to INC</button></div>
+  <div id="grid">
+    <div class="panel on"><h3>Neutral</h3><canvas></canvas></div>
+    <div class="panel"><h3>Tilted to NDA</h3><canvas></canvas></div>
+    <div class="panel"><h3>Tilted to INC</h3><canvas></canvas></div>
+  </div>
+
+  <section class="card" id="info" aria-live="polite"><p class="small" id="loading">Loading the stations…</p></section>
+</div>
+<div id="tip" hidden></div>
+<script>
+(async function () {
+  const FW = 600, FH = 950, PAL = ['#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#b07aa1', '#c9a227', '#2a9d9a', '#9c755f'];
+  const DIM = '#d3d6dc', HI = '#d6336c';
+  const $ = id => document.getElementById(id);
+  const [P, S, O] = await Promise.all(['points', 'seats', 'outlines'].map(f => fetch('booth-tool/' + f + '.json').then(r => r.json())));
+  const N = P.x.length, X = new Float32Array(N), Y = new Float32Array(N);
+  for (let i = 0; i < N; i++) { X[i] = P.x[i] / 10; Y[i] = P.y[i] / 10; }
+  const acName = {}; O.forEach(o => acName[o.id] = o);
+  const paths = O.map(o => new Path2D(o.d));
+  const cell = 6, grid = new Map();
+  for (let i = 0; i < N; i++) { const k = Math.floor(X[i] / cell) * 10000 + Math.floor(Y[i] / cell); (grid.get(k) || grid.set(k, []).get(k)).push(i); }
+  let names = null, namesLoading = null;
+  const loadNames = () => namesLoading || (namesLoading = fetch('booth-tool/names.json').then(r => r.json()).then(n => { names = n; return n; })
+    .catch(() => { namesLoading = null; return null; }));          // on a failed load, try again next time
+
+  const panels = [...document.querySelectorAll('.panel')], cvs = panels.map(p => p.querySelector('canvas')), ctxs = cvs.map(c => c.getContext('2d'));
+  const view = { cx: FW / 2, cy: FH / 2, z: 1 };
+  const sel = { mode: 'station', station: -1, map: 0, seat: -1, ac: -1 };
+  let cls = [new Uint8Array(N), new Uint8Array(N), new Uint8Array(N)], hiList = null;
+  const size = () => cvs.map(c => { const w = c.clientWidth || 300; return [w, w * FH / FW]; });
+  let dims = [[300, 475], [300, 475], [300, 475]];
+  const scaleOf = p => dims[p][0] / FW * view.z;
+
+  function layout() {
+    const dpr = window.devicePixelRatio || 1;
+    cvs.forEach((c, p) => { const w = c.clientWidth; if (!w) return; const h = Math.round(w * FH / FW); c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.height = h + 'px'; dims[p] = [w, h]; });
+    draw();
+  }
+
+  function compute() {
+    for (let p = 0; p < 3; p++) {
+      const c = cls[p], sp = P.seat[p];
+      const stSeat = sel.station >= 0 ? P.seat[p][sel.station] : -1;
+      const touched = new Uint8Array(S[p].seats.length);                 // seats that hold stations of the chosen constituency
+      if (sel.mode === 'const' && sel.ac >= 0) for (let i = 0; i < N; i++) if (P.ac[i] === sel.ac) touched[sp[i]] = 1;
+      for (let i = 0; i < N; i++) {
+        let v;
+        const own = S[p].seats[sp[i]].col;
+        if (sel.mode === 'station' && sel.station >= 0) v = sp[i] === stSeat ? own : 8;
+        else if (sel.mode === 'seat' && sel.seat >= 0) v = P.seat[sel.map][i] === sel.seat ? (p === sel.map ? 9 : own) : 8;      // pink on the chosen map; on the others, each station in its own seat's colour
+        else if (sel.mode === 'const' && sel.ac >= 0) v = P.ac[i] === sel.ac ? own : (touched[sp[i]] ? 20 + own : 8);   // 20-27: the rest of those seats, lighter
+        else v = own;
+        if (v !== 8 && v < 20 && $('fade').checked && !P.byname[i]) v += 10;      // 0-7 colours, 8 dim, 9 pink, +10 faded, 20-27 seat-mates
+        c[i] = v;
+      }
+    }
+  }
+
+  const colourOf = v => v === 8 ? DIM : v === 9 || v === 19 ? HI : v >= 20 ? PAL[v - 20] : PAL[v % 10];
+  const buckets = Array.from({ length: 28 }, () => new Int32Array(N)), counts = new Int32Array(28);
+  function draw() {
+    for (let p = 0; p < 3; p++) {
+      const [w, h] = dims[p], g = ctxs[p], dpr = cvs[p].width / w, k = scaleOf(p);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+      g.save(); g.translate(w / 2 - view.cx * k, h / 2 - view.cy * k); g.scale(k, k);
+      g.strokeStyle = '#a3a8b0'; g.lineWidth = 0.6 / k; paths.forEach(q => g.stroke(q));
+      if (sel.mode === 'const' && sel.ac >= 0) { g.strokeStyle = '#222'; g.lineWidth = 1.6 / k; g.stroke(paths[O.findIndex(o => o.id === sel.ac)]); }
+      g.restore();
+      counts.fill(0);
+      const c = cls[p], ox = w / 2 - view.cx * k, oy = h / 2 - view.cy * k;
+      for (let i = 0; i < N; i++) {
+        const sx = X[i] * k + ox, sy = Y[i] * k + oy;
+        if (sx < -4 || sy < -4 || sx > w + 4 || sy > h + 4) continue;
+        const b = c[i]; buckets[b][counts[b]++] = i;
+      }
+      const s = Math.max(1.4, Math.min(5, k * 0.32));
+      for (const b of [8, 20, 21, 22, 23, 24, 25, 26, 27, 18, 0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 14, 15, 16, 17, 19, 9]) {
+        if (!counts[b]) continue;
+        g.globalAlpha = b >= 20 ? 0.4 : b >= 10 && b !== 19 ? 0.3 : (b === 8 ? 0.55 : 1);
+        g.fillStyle = colourOf(b);
+        const arr = buckets[b];
+        for (let j = 0; j < counts[b]; j++) { const i = arr[j]; g.fillRect(X[i] * k + ox - s / 2, Y[i] * k + oy - s / 2, s, s); }
+      }
+      g.globalAlpha = 1;
+      if (sel.station >= 0) {
+        const sx = X[sel.station] * k + ox, sy = Y[sel.station] * k + oy;
+        g.lineWidth = 2; g.strokeStyle = '#111'; g.beginPath(); g.arc(sx, sy, 7, 0, 7); g.stroke();
+        g.lineWidth = 1; g.strokeStyle = '#fff'; g.beginPath(); g.arc(sx, sy, 9, 0, 7); g.stroke();
+      }
+    }
+  }
+
+  const raf = () => { if (!raf.p) raf.p = requestAnimationFrame(() => { raf.p = 0; draw(); }); };
+  function fitTo(idx) {
+    if (!idx || !idx.length) { view.cx = FW / 2; view.cy = FH / 2; view.z = 1; return; }
+    let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+    idx.forEach(i => { a = Math.min(a, X[i]); b = Math.min(b, Y[i]); c = Math.max(c, X[i]); d = Math.max(d, Y[i]); });
+    const w = Math.max(c - a, 12), h = Math.max(d - b, 12);
+    view.cx = (a + c) / 2; view.cy = (b + d) / 2; view.z = Math.max(1, Math.min(40, 0.8 * Math.min(FW / w, FH / h)));
+  }
+  const pick = f => { const r = []; for (let i = 0; i < N; i++) if (f(i)) r.push(i); return r; };
+
+  const seatLabel = (p, i) => S[p].seats[P.seat[p][i]].label;
+  const tbl = rows => '<table>' + rows.map((r, j) => '<tr>' + r.map(c => (j ? '<td>' : '<th>') + c).join('') + '</tr>').join('') + '</table>';
+  const sw = col => `<span class="sw" style="background:${col}"></span>`;
+  const nameOf = i => names ? names[i] : '(loading name…)';
+
+  function top(list, p, n) {      // seats of the given stations on map p
+    const m = new Map(); list.forEach(i => m.set(P.seat[p][i], (m.get(P.seat[p][i]) || 0) + 1));
+    return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, n).map(([s, c]) => [sw(PAL[S[p].seats[s].col]) + S[p].seats[s].label, c, Math.round(100 * c / list.length) + '%', S[p].seats[s].n]);
+  }
+
+  function info() {
+    const el = $('info'); let h = '';
+    if (sel.mode === 'station' && sel.station >= 0) {
+      const i = sel.station;
+      h = `<h3 style="margin:0 0 6px">${names ? names[i] : 'Polling station'}</h3><p class="small">Today: ${acName[P.ac[i]].name} (${acName[P.ac[i]].district}). Votes placed here by ${P.byname[i] ? 'building name (reliable)' : 'booth number (less certain)'}.</p>` +
+        tbl([['Map', 'Seat this station falls in', 'Stations in that seat', 'Reserved'], ...[0, 1, 2].map(p => { const s = S[p].seats[P.seat[p][i]]; return [S[p].map, sw(PAL[s.col]) + s.label, s.n, s.res]; })]);
+    } else if (sel.mode === 'seat' && sel.seat >= 0) {
+      const s = S[sel.map].seats[sel.seat], list = hiList;
+      h = `<h3 style="margin:0 0 6px">${s.label}</h3><p class="small">${S[sel.map].map} map · ${s.district} · ${s.n} polling stations · ${s.res === 'General' ? 'general seat' : s.res + ' reserved (assumed rule)'}</p>` +
+        '<p class="small"><b>Made from today\'s constituencies:</b> ' + s.org.map(([n, pc]) => `${n} ${pc}%`).join(', ') + '</p>' +
+        '<p class="small"><b>Main places inside:</b> ' + s.units.map(u => `${u[1] || 'unnamed area'}${u[2] ? ' (' + u[2] + ')' : ''} ${u[3]}${u[3] < u[4] ? ' of ' + u[4] : ''}`).join('; ') + (s.more ? `; and ${s.more} more` : '') + '.</p>' +
+        '<p class="small"><b>The same stations on the other maps:</b></p>' +
+        [0, 1, 2].filter(p => p !== sel.map).map(p => `<p class="small" style="margin:6px 0 2px"><b>${S[p].map}</b></p>` + tbl([['Seat', 'Of these stations', 'Share', 'Seat total'], ...top(list, p, 6)])).join('');
+    } else if (sel.mode === 'const' && sel.ac >= 0) {
+      const list = hiList, a = acName[sel.ac];
+      h = `<h3 style="margin:0 0 6px">${a.name} (today)</h3><p class="small">${a.district} · ${list.length} polling stations. Where they end up:</p>` +
+        [0, 1, 2].map(p => { const all = new Set(list.map(i => P.seat[p][i])); return `<p class="small" style="margin:8px 0 2px"><b>${S[p].map}</b>: split across ${all.size} seat${all.size > 1 ? 's' : ''}</p>` + tbl([['Seat', 'Stations from this constituency', 'Share of them', 'Seat total']  , ...top(list, p, 6)]); }).join('') + '<p class="small">Lighter dots on the maps are the rest of each seat: stations that come from other constituencies. Two seats on different maps can share a constituency\'s stations and still differ in the rest.</p>';
+    } else h = '<p class="small">Nothing selected. Search for a station, pick a seat or a current constituency, or click a dot.</p>';
+    el.innerHTML = h;
+  }
+
+  function refresh(zoom) { compute(); if (zoom) fitTo(sel.mode === 'station' ? (sel.station >= 0 ? [sel.station] : null) : hiList); if (zoom && sel.mode === 'station' && sel.station >= 0) view.z = 9; info(); draw(); }
+
+  function setMode(m) {
+    sel.mode = m; ['station', 'seat', 'const'].forEach(k => { $('m-' + k).setAttribute('aria-pressed', k === m); $('pane-' + k).hidden = k !== m; });
+    sel.station = m === 'station' ? sel.station : -1; hiList = null;
+    if (m === 'seat') setSeat(); else if (m === 'const') setConst(); else refresh(true);
+  }
+  function selectStation(i) {
+    sel.mode = 'station'; sel.station = i; hiList = null; ['station', 'seat', 'const'].forEach(k => { $('m-' + k).setAttribute('aria-pressed', k === 'station'); $('pane-' + k).hidden = k !== 'station'; });
+    loadNames().then(() => info()); refresh(true);
+  }
+  function fillSeats() {
+    const p = +$('smap').value, by = {}; S[p].seats.forEach((s, i) => (by[s.district] = by[s.district] || []).push([i, s.label]));
+    $('sseat').innerHTML = Object.keys(by).sort().map(d => `<optgroup label="${d}">` + by[d].map(([i, l]) => `<option value="${i}">${l}</option>`).join('') + '</optgroup>').join('');
+  }
+  function setSeat() { sel.map = +$('smap').value; sel.seat = +$('sseat').value; hiList = pick(i => P.seat[sel.map][i] === sel.seat); refresh(true); }
+  function setConst() { sel.ac = +$('cons').value; hiList = pick(i => P.ac[i] === sel.ac); refresh(true); }
+
+  $('cons').innerHTML = O.slice().sort((a, b) => a.name.localeCompare(b.name)).map(o => `<option value="${o.id}">${o.name} (${o.district})</option>`).join('');
+  fillSeats();
+  $('m-station').onclick = () => setMode('station'); $('m-seat').onclick = () => setMode('seat'); $('m-const').onclick = () => setMode('const');
+  $('smap').onchange = () => { fillSeats(); setSeat(); }; $('sseat').onchange = setSeat; $('cons').onchange = setConst;
+  $('fade').onchange = () => { compute(); draw(); };
+  $('clear').onclick = () => { sel.station = -1; sel.seat = -1; sel.ac = -1; hiList = null; $('q').value = ''; $('results').innerHTML = ''; view.cx = FW / 2; view.cy = FH / 2; view.z = 1; refresh(false); };
+  $('zreset').onclick = () => { view.cx = FW / 2; view.cy = FH / 2; view.z = 1; draw(); };
+  const zoomBy = f => { view.z = Math.max(1, Math.min(60, view.z * f)); draw(); };
+  $('zin').onclick = () => zoomBy(1.6); $('zout').onclick = () => zoomBy(1 / 1.6);
+  document.querySelectorAll('#ptabs button').forEach(b => b.onclick = () => { document.querySelectorAll('#ptabs button').forEach(x => x.setAttribute('aria-pressed', x === b)); panels.forEach((p, j) => p.classList.toggle('on', j === +b.dataset.p)); layout(); });
+
+  let qt = 0;
+  $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(async () => {
+    const q = $('q').value.trim().toLowerCase(), ul = $('results');
+    if (q.length < 3) { ul.innerHTML = ''; return; }
+    ul.innerHTML = '<li><small style="padding:6px 10px;display:block">Searching…</small></li>'; await loadNames();
+    if (!names) { ul.innerHTML = '<li><small style="padding:6px 10px;display:block">Could not load the station names. Check the connection and try again.</small></li>'; return; }
+    const out = [], parts = q.split(/\s+/);
+    for (let i = 0; i < N && out.length < 40; i++) { const t = (names[i] + ' ' + acName[P.ac[i]].name).toLowerCase(); if (parts.every(w => t.includes(w))) out.push(i); }
+    ul.innerHTML = out.length ? '' : '<li><small style="padding:6px 10px;display:block">No station matches. Try a shorter part of the name.</small></li>';
+    out.forEach(i => { const li = document.createElement('li'), b = document.createElement('button'); b.innerHTML = names[i].replace(/</g, '&lt;') + ' <small>· ' + acName[P.ac[i]].name + '</small>'; b.onclick = () => selectStation(i); li.appendChild(b); ul.appendChild(li); });
+  }, 220); };
+
+  // pan, zoom, hover, tap
+  const ptrs = new Map(); let drag = null, pinch = 0, moved = 0;
+  const rectOf = c => c.getBoundingClientRect();
+  function nearest(p, mx, my) {
+    const k = scaleOf(p), [w, h] = dims[p], fx = (mx - w / 2) / k + view.cx, fy = (my - h / 2) / k + view.cy, r = 10 / k;
+    let best = -1, bd = r * r;
+    for (let gx = Math.floor((fx - r) / cell); gx <= Math.floor((fx + r) / cell); gx++) for (let gy = Math.floor((fy - r) / cell); gy <= Math.floor((fy + r) / cell); gy++) {
+      const l = grid.get(gx * 10000 + gy); if (!l) continue;
+      for (const i of l) { const d = (X[i] - fx) ** 2 + (Y[i] - fy) ** 2; if (d < bd) { bd = d; best = i; } }
+    }
+    return best;
+  }
+  cvs.forEach((c, p) => {
+    c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY }; moved = 0; pinch = 0; c.style.cursor = 'grabbing'; });
+    c.addEventListener('pointermove', e => {
+      const r = rectOf(c), mx = e.clientX - r.left, my = e.clientY - r.top;
+      if (ptrs.has(e.pointerId)) {
+        ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+        if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) { view.z = Math.max(1, Math.min(60, view.z * d / pinch)); raf(); } pinch = d; moved = 9; }
+        else if (drag) { const k = scaleOf(p); view.cx -= (e.clientX - drag.x) / k; view.cy -= (e.clientY - drag.y) / k; moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); drag = { x: e.clientX, y: e.clientY }; raf(); }
+        $('tip').hidden = true; return;
+      }
+      const i = nearest(p, mx, my), tip = $('tip');
+      if (i < 0) { tip.hidden = true; return; }
+      if (!names) loadNames().then(() => { if (!tip.hidden) tip.dispatchEvent(new Event('x')); });
+      tip.innerHTML = `<b>${names ? names[i].replace(/</g, '&lt;') : 'Polling station'}</b><br>Today: ${acName[P.ac[i]].name}<br>${S[p].map}: ${seatLabel(p, i)}`;
+      tip.style.left = Math.min(innerWidth - 270, e.clientX + 12) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; tip.hidden = false;
+    });
+    const up = e => { ptrs.delete(e.pointerId); pinch = 0; drag = ptrs.size ? drag : null; c.style.cursor = 'grab';
+      if (moved < 6 && e.type === 'pointerup') { const r = rectOf(c), i = nearest(p, e.clientX - r.left, e.clientY - r.top); if (i >= 0) selectStation(i); } };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    c.addEventListener('pointerleave', () => { $('tip').hidden = true; });
+    c.addEventListener('wheel', e => { e.preventDefault(); const r = rectOf(c), mx = e.clientX - r.left, my = e.clientY - r.top, k0 = scaleOf(p), [w, h] = dims[p];
+      const fx = (mx - w / 2) / k0 + view.cx, fy = (my - h / 2) / k0 + view.cy; view.z = Math.max(1, Math.min(60, view.z * (e.deltaY < 0 ? 1.25 : 0.8)));
+      const k1 = scaleOf(p); view.cx = fx - (mx - w / 2) / k1; view.cy = fy - (my - h / 2) / k1; raf(); }, { passive: false });
+  });
+
+  addEventListener('resize', layout);
+  $('loading')?.remove(); compute(); layout(); info();
+})();
+</script>
