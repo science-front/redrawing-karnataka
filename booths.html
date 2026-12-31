@@ -245,6 +245,58 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
 .flip p { margin: 0; }
 .flip button, .flip .tag { justify-self: start; }
 </style>
+<style>
+/* language button, and spacing for Kannada script (taller letters, longer words) */
+.langbar { max-width: 1180px; margin: 0 auto; padding-block: 12px 0; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap; }
+.langbar a { padding: 8px 14px; font-size: .95rem; line-height: 1.4; text-decoration: none; color: var(--ink); background: var(--bg); font-family: "IBM Plex Sans", "Noto Sans Kannada", "Nirmala UI", Tunga, sans-serif; }
+.langbar a[aria-current="true"] { background: var(--accent); color: var(--surface); }
+.langbar a:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.langbar + .wrap { padding-top: 16px; }
+html.kn-wait .wrap { visibility: hidden; }
+html[lang="kn"] { --font-display: "IBM Plex Sans Condensed", "Noto Sans Kannada", "Nirmala UI", Tunga, sans-serif; --font-body: "IBM Plex Sans", "Noto Sans Kannada", "Nirmala UI", Tunga, sans-serif; --font-mono: "IBM Plex Mono", "Noto Sans Kannada", "Nirmala UI", Tunga, monospace; }
+html[lang="kn"] body { line-height: 1.7; }
+html[lang="kn"] :is(h1, h2, h3, h4) { line-height: 1.4; letter-spacing: 0; }
+html[lang="kn"] h1 { font-size: clamp(1.75rem, 4.4vw, 2.8rem); }
+html[lang="kn"] h2 { font-size: 1.45rem; }
+html[lang="kn"] :is(.eyebrow, .tag, .pill, .inset .cap, .tl .when) { letter-spacing: 0; }
+html[lang="kn"] .seatrow { grid-template-columns: 2.4em minmax(0, 8em) 5.2em minmax(0, 1fr) 5.4em; }
+html[lang="kn"] .seatrow .num.small { font-family: var(--font-body); font-size: .8rem; white-space: nowrap; }
+html[lang="kn"] .score .n { line-height: 1.1; }
+html[lang="kn"] .seg { flex-wrap: wrap; max-width: 100%; }
+html[lang="kn"] select { max-width: 100%; }
+html[lang="kn"] .mini .mt { min-height: 3.2em; line-height: 1.5; }
+html[lang="kn"] .tbl.wide td:first-child { white-space: normal; min-width: 9em; }
+html[lang="kn"] .tbl th { line-height: 1.45; }
+@media (max-width: 520px) { html[lang="kn"] .seatrow { grid-template-columns: 2.2em minmax(0, 6em) 4.9em minmax(0, 1fr) 5.2em; gap: 6px; } }
+</style>
+<style>
+html[lang="kn"] #info th { letter-spacing: 0; line-height: 1.45; }
+html[lang="kn"] #tip { line-height: 1.55; }
+@media (max-width: 520px) { html[lang="kn"] #info table { font-size: .78rem; } html[lang="kn"] #info :is(th, td) { padding: 5px 3px; } }
+html[lang="kn"] .flip h4 { line-height: 1.4; }
+</style>
+<script>
+// Page language: ?lang=kn or ?lang=en, else the reader's last choice, else English.
+(function () {
+  const root = document.documentElement, q = new URLSearchParams(location.search).get('lang');
+  let lang = 'en';
+  try { lang = localStorage.getItem('rk-lang') || 'en'; } catch (e) {}
+  if (q === 'kn' || q === 'en') { lang = q; try { localStorage.setItem('rk-lang', q); } catch (e) {} }
+  if (lang !== 'kn') return;
+  root.lang = 'kn'; root.classList.add('kn-wait'); document.title = 'ಮತಗಟ್ಟೆ ಹುಡುಕಾಟ · ಕರ್ನಾಟಕದ ಮತಕ್ಷೇತ್ರಗಳ ಮರುರಚನೆ';
+  const f = document.createElement('link'); f.rel = 'stylesheet';
+  f.href = 'https://fonts.googleapis.com/css2?family=Noto+Sans+Kannada:wght@400;500;600;700&display=swap';
+  window.KN_FONT = new Promise(r => { f.onload = f.onerror = r; setTimeout(r, 1500); });
+  document.head.appendChild(f);
+  // every file must arrive before anything on the page is replaced
+  const get = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.text(); });
+  window.KN_FILES = Promise.all([get('kn/booths-body.html'), get('kn/booths.js')]).catch(() => null);
+})();
+</script>
+<nav class="langbar" aria-label="Language / ಭಾಷೆ">
+  <span class="small" id="langMsg" role="status"></span>
+  <div class="seg"><a href="?lang=en" data-lang="en" lang="en">English</a><a href="?lang=kn" data-lang="kn" lang="kn">ಕನ್ನಡ</a></div>
+</nav>
 <div class="wrap">
   <header>
     <span class="eyebrow">Redrawing Karnataka · polling-station explorer</span>
@@ -298,8 +350,46 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
   <section class="card" id="info" aria-live="polite"><p class="small" id="loading">Loading the stations…</p></section>
 </div>
 <div id="tip" hidden></div>
+
+<script>
+// Language button. The page reloads in the other language and returns to the same section.
+(function () {
+  const root = document.documentElement, KEY = 'rk-place';
+  const blocks = () => [...document.querySelectorAll('.wrap > *')];
+  const mark = () => document.querySelectorAll('.langbar a').forEach(a => a.setAttribute('aria-current', String(a.dataset.lang === root.lang)));
+  mark();
+  document.querySelectorAll('.langbar a').forEach(a => a.addEventListener('click', ev => {
+    if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    ev.preventDefault();
+    if (a.dataset.lang === root.lang) return;
+    const b = blocks(), i = b.findIndex(x => x.getBoundingClientRect().bottom > 0), r = i < 0 ? null : b[i].getBoundingClientRect();
+    try { if (r && scrollY > 0) sessionStorage.setItem(KEY, JSON.stringify([i, -r.top / r.height])); } catch (e) {}
+    location.href = location.pathname + '?lang=' + a.dataset.lang;
+  }));
+  window.LANG_PLACE = function () {
+    let p = null; try { p = JSON.parse(sessionStorage.getItem(KEY)); sessionStorage.removeItem(KEY); } catch (e) {}
+    const b = p && blocks()[p[0]];
+    if (b) { history.scrollRestoration = 'manual'; const r = b.getBoundingClientRect(); scrollTo(0, scrollY + r.top + Math.max(0, p[1]) * r.height); }
+    else if (root.lang === 'kn' && location.hash.length > 1) { const t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView(); }
+  };
+  // true when the Kannada page has taken over, so the English script below must not run
+  window.KN_PAGE = (async function () {
+    if (!window.KN_FILES) return false;
+    const files = await window.KN_FILES;
+    if (!files) {
+      root.lang = 'en'; root.classList.remove('kn-wait'); document.title = 'Polling-station explorer · Redrawing Karnataka'; mark();
+      document.getElementById('langMsg').textContent = 'The Kannada version could not be loaded. Showing English.';
+      return false;
+    }
+    document.querySelector('.wrap').innerHTML = files[0]; root.classList.remove('kn-wait');
+    const s = document.createElement('script'); s.textContent = files[1]; document.body.appendChild(s);
+    return true;
+  })();
+})();
+</script>
 <script>
 (async function () {
+  if (await window.KN_PAGE) return;   // the Kannada version is showing
   const FW = 600, FH = 950, PAL = ['#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#b07aa1', '#c9a227', '#2a9d9a', '#9c755f'];
   const DIM = '#d3d6dc', HI = '#d6336c';
   const $ = id => document.getElementById(id);
@@ -537,6 +627,7 @@ path.acm { stroke: var(--surface); stroke-width: .25; vector-effect: non-scaling
 
   addEventListener('resize', layout);
   $('loading')?.remove(); compute(); layout(); info();
+  if (window.LANG_PLACE) window.LANG_PLACE();
   fetch('booth-tool/flips.json').then(r => r.json()).then(f => { flips = f; fillFlips(); }).catch(() => {});    // the section stays hidden if the file cannot be read
 })();
 </script>
